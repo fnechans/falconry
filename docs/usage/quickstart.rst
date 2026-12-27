@@ -91,12 +91,17 @@ Now, start the manager with following command::
 
 where the ``checkTime`` specifies time in seconds in between checks of job status. After each interval, it will print status of each job and submit those waiting in queue if dependencies are satisfied.
 
-The manager also has a simple interface to allow print running or failed jobs, save state, or exit:
+Use the manager prompt to list jobs from the last status check, save state, or exit:
+
 * f: show failed jobs
 * ff: show failed jobs and log paths
 * s: save manager state
-* r: show running jobs
-* rr: show running jobs and log paths
+* r: show running jobs, including transfers
+* rr: also show their log paths
+* idle: show idle jobs
+* idle logs: show idle jobs and log paths
+* held: show held and suspended jobs
+* held logs: show held and suspended jobs and log paths
 * x: exit
 * h: help
 

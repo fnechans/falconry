@@ -489,9 +489,13 @@ class manager:
             printLogs (bool, optional): whether to print paths to logs.
                 Defaults to False.
         """
-        log.info("Printing running jobs:")
+        self._print_jobs("running", (FalconryStatus.RUNNING, FalconryStatus.TRANSPORTING), printLogs)
+
+    def _print_jobs(self, label: str, statuses: Tuple[FalconryStatus, ...], printLogs: bool) -> None:
+        """List the jobs counted in a monitor category at the last check."""
+        log.info(f"Printing {label} jobs:")
         for name, j in self.jobs.items():
-            if j.lastStatus == FalconryStatus.RUNNING:
+            if j.lastStatus in statuses:
                 log.info(f"{name} (id {j.jobID})")
                 if printLogs:
                     log.info(f"log: {j.logFile}")
@@ -861,6 +865,8 @@ class manager:
             s: save manager state
             r: show running jobs
             rr: show running jobs and log paths
+            idle, idle logs: show idle jobs, optionally with log paths
+            held, held logs: show held and suspended jobs, optionally with log paths
             x: exit
             h: help
 
@@ -883,6 +889,10 @@ class manager:
                 "retry all": "",
                 "r": "",
                 "rr": "",
+                "idle": "",
+                "idle logs": "",
+                "held": "",
+                "held logs": "",
             },
             silent=True,
             timeout=sleep_time,
@@ -904,6 +914,9 @@ class manager:
                 "|-Enter 'r' to show running jobs, 'rr' to also show log paths---------|"
             )
             log.info(
+                "|-Enter 'idle' or 'held' to list jobs, append ' logs' for log paths---|"
+            )
+            log.info(
                 "|-Enter 'x' to exit, 's' to save or 'retry all' to retry all failed---|"
             )
             self._cli_interface(sleep_time)
@@ -913,6 +926,10 @@ class manager:
             self.print_running()
         elif var == "rr":
             self.print_running(True)
+        elif var in ("idle", "idle logs"):
+            self._print_jobs("idle", (FalconryStatus.IDLE,), var == "idle logs")
+        elif var in ("held", "held logs"):
+            self._print_jobs("held", (FalconryStatus.HELD, FalconryStatus.SUSPENDED), var == "held logs")
         elif var == "x":
             log.info("MONITOR: EXITING")
             return False
