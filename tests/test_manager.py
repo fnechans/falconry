@@ -14,6 +14,7 @@ Note: The existing test_job.py already has integration tests for manager.
 import pytest
 from unittest.mock import Mock
 
+from falconry import cli
 from falconry.manager import manager, Counter
 from falconry.status import FalconryStatus
 from falconry.job import job
@@ -77,6 +78,41 @@ def make_job(schedd):
 
 
 # --- Test classes ---
+
+@pytest.mark.parametrize("command, expected", [
+    ("r", ("running", "transporting")),
+    ("idle", ("idle",)),
+    ("held", ("held", "suspended")),
+])
+@pytest.mark.parametrize("with_logs", [False, True])
+def test_list_jobs_by_status(base_mgr, make_job, monkeypatch, caplog,
+                             command, expected, with_logs):
+    for status in (FalconryStatus.IDLE, FalconryStatus.RUNNING,
+                   FalconryStatus.TRANSPORTING, FalconryStatus.HELD,
+                   FalconryStatus.SUSPENDED, FalconryStatus.COMPLETE):
+        name = status.name.lower()
+        j = make_job(name=name, job_id=str(status.value), add_to_mgr=base_mgr)
+        j.lastStatus = status
+        j.logFile, j.outFile, j.errFile = name + ".log", name + ".out", name + ".err"
+
+    if with_logs:
+        command = "rr" if command == "r" else command + " logs"
+
+    def choose(options, **kwargs):
+        assert command in options
+        return cli.InputState.SUCCESS, command
+
+    monkeypatch.setattr(cli, "input_checker", choose)
+    with caplog.at_level("INFO", logger="falconry"):
+        assert base_mgr._cli_interface()
+    for name, j in base_mgr.jobs.items():
+        assert (f"{name} (id {j.jobID})" in caplog.messages) == (name in expected)
+        for kind in ("log", "out", "err"):
+            assert (f"{kind}: {name}.{kind}" in caplog.messages) == (
+                with_logs and name in expected
+            )
+        j.get_status.assert_not_called()
+
 
 class TestManagerResubmit:
     """Tests for the bug where curJobIdle was not incremented in _check_resubmit.
